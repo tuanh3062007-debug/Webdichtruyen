@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Web Dịch Truyện Của Tôi</title>
+    <style>
+        body { font-family: sans-serif; display: flex; gap: 20px; padding: 20px; background: #f4f4f4;}
+        textarea { width: 45%; height: 80vh; padding: 10px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc;}
+        .controls { display: flex; flex-direction: column; justify-content: center; width: 10%;}
+        button { padding: 15px; font-size: 16px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 5px; font-weight: bold;}
+        button:disabled { background: #999; }
+    </style>
+</head>
+<body>
+
+    <textarea id="rawInput" placeholder="Paste tiếng Trung hoặc bản Convert vào đây..."></textarea>
+    
+    <div class="controls">
+        <button onclick="translateText()" id="btnTranslate">DỊCH TRUYỆN</button>
+        <p id="status" style="text-align:center; font-weight:bold; color: green;"></p>
+    </div>
+
+    <textarea id="translatedOutput" placeholder="Bản dịch siêu mượt sẽ hiện ở đây..." readonly></textarea>
+
+    <script>
+        // BẠN HÃY XÓA LINK BÊN DƯỚI VÀ DÁN LINK CLOUDFLARE WORKER CỦA BẠN VÀO GIỮA 2 DẤU NGOẶC KÉP
+        const WORKER_URL = "https://dark-rice-4d66.tuanh3062007.workers.dev/"; 
+        
+        let dictionary = {};
+
+        fetch('dictionary.json')
+            .then(res => res.json())
+            .then(data => { dictionary = data; })
+            .catch(err => console.log("Chưa có từ điển hoặc lỗi tải từ điển."));
+
+        async function translateText() {
+            const rawText = document.getElementById('rawInput').value;
+            if (!rawText) return;
+
+            const btn = document.getElementById('btnTranslate');
+            const status = document.getElementById('status');
+            
+            btn.disabled = true;
+            status.innerText = "Đang lắp từ điển...";
+
+            let preProcessedText = rawText;
+            for (const [raw, vi] of Object.entries(dictionary)) {
+                const regex = new RegExp(raw, "g"); 
+                preProcessedText = preProcessedText.replace(regex, `[${vi}]`);
+            }
+
+            status.innerText = "AI đang suy nghĩ...";
+
+            try {
+                const response = await fetch(WORKER_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: preProcessedText })
+                });
+
+                const data = await response.json();
+                document.getElementById('translatedOutput').value = data.result;
+                status.innerText = "Xong!";
+            } catch (error) {
+                status.innerText = "Lỗi mạng rùi!";
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
